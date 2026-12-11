@@ -1,15 +1,16 @@
 package br.edu.ifrn.chamados.service;
 
-import br.edu.ifrn.chamados.dto.ChamadoAssumirRequest;
-import br.edu.ifrn.chamados.dto.ChamadoCancelarRequest;
 import br.edu.ifrn.chamados.dto.ChamadoFiltro;
 import br.edu.ifrn.chamados.dto.ChamadoRequest;
 import br.edu.ifrn.chamados.dto.ChamadoResolverRequest;
 import br.edu.ifrn.chamados.dto.ChamadoResponse;
 import br.edu.ifrn.chamados.dto.InteracaoRequest;
 import br.edu.ifrn.chamados.dto.InteracaoResponse;
+import br.edu.ifrn.chamados.exception.AcessoNegadoException;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.ChamadoMapper;
+import br.edu.ifrn.chamados.mapper.InteracaoMapper;
 import br.edu.ifrn.chamados.model.Categoria;
 import br.edu.ifrn.chamados.model.Chamado;
 import br.edu.ifrn.chamados.model.Interacao;
@@ -27,8 +28,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -47,12 +48,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Testes das regras de negocio do chamado (regras 1 a 7 do enunciado), todas na camada de service.
+ * Testes das regras de negocio do chamado (regras 1 a 7) e do recorte por perfil da v2,
+ * todas na camada de service.
  */
 @ExtendWith(MockitoExtension.class)
 class ChamadoServiceTest {
@@ -65,8 +68,12 @@ class ChamadoServiceTest {
     private UsuarioRepository usuarioRepository;
     @Mock
     private InteracaoRepository interacaoRepository;
+    @Mock
+    private UsuarioAutenticadoService usuarioAutenticadoService;
 
-    @InjectMocks
+    private final ChamadoMapper chamadoMapper = Mappers.getMapper(ChamadoMapper.class);
+    private final InteracaoMapper interacaoMapper = Mappers.getMapper(InteracaoMapper.class);
+
     private ChamadoService service;
 
     private Setor cotic;
@@ -74,8 +81,10 @@ class ChamadoServiceTest {
     private Categoria redeWifi;
     private Categoria projetores;
     private Usuario maria;
+    private Usuario joao;
     private Usuario carlos;
     private Usuario jose;
+    private Usuario admin;
     private Chamado chamado;
 
     @BeforeEach
@@ -92,16 +101,26 @@ class ChamadoServiceTest {
 
         maria = new Usuario("Maria Silva", "maria@ifrn.edu.br", "2019123456", TipoUsuario.SOLICITANTE, null);
         maria.setId(1L);
+        joao = new Usuario("João Pedro", "joao@ifrn.edu.br", "2024100200", TipoUsuario.SOLICITANTE, null);
+        joao.setId(2L);
         carlos = new Usuario("Carlos Pereira", "carlos@ifrn.edu.br", "2015001122", TipoUsuario.TECNICO, cotic);
         carlos.setId(4L);
         jose = new Usuario("José Santos", "jose@ifrn.edu.br", "2016004455", TipoUsuario.TECNICO, manutencao);
         jose.setId(6L);
+        admin = new Usuario("Administrador", "admin@ifrn.edu.br", "ADMIN0001", TipoUsuario.ADMIN, null);
+        admin.setId(8L);
 
         chamado = new Chamado("Wi-Fi do laboratório caiu", "Sem internet no laboratório", "Lab 2",
                 Prioridade.MEDIA, maria, redeWifi);
         chamado.setId(10L);
         chamado.setStatus(StatusChamado.ABERTO);
         chamado.setDataAbertura(LocalDateTime.now().minusDays(1));
+
+        // O usuario autenticado padrao e a Maria; cada teste pode trocar.
+        service = new ChamadoService(chamadoRepository, categoriaRepository, usuarioRepository,
+                interacaoRepository, chamadoMapper, interacaoMapper, usuarioAutenticadoService);
+
+        lenient().when(usuarioAutenticadoService.atual()).thenReturn(maria);
     }
 
     private void stubChamado() {
@@ -119,31 +138,31 @@ class ChamadoServiceTest {
         @Test
         @DisplayName("chamado nasce ABERTO, com dataAbertura preenchida pelo sistema e prioridade MEDIA quando omitida")
         void aplicaPadroesDaRegra1() {
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
             when(categoriaRepository.findById(1L)).thenReturn(Optional.of(redeWifi));
             stubSave();
 
             ChamadoResponse resposta = service.abrir(new ChamadoRequest(
-                    "Wi-Fi caiu", "Sem internet", "Lab 2", null, 1L, 1L));
+                    "Wi-Fi caiu", "Sem internet", "Lab 2", null, 1L));
 
             assertThat(resposta.status()).isEqualTo(StatusChamado.ABERTO);
             assertThat(resposta.prioridade()).isEqualTo(Prioridade.MEDIA);
             assertThat(resposta.dataAbertura()).isNotNull();
             assertThat(resposta.dataFechamento()).isNull();
-            assertThat(resposta.tecnico()).isNull();
-            assertThat(resposta.solicitante().id()).isEqualTo(1L);
-            assertThat(resposta.categoria().setor().sigla()).isEqualTo("COTIC");
+            assertThat(resposta.tecnicoId()).isNull();
+            assertThat(resposta.solicitanteId()).isEqualTo(1L);
+            assertThat(resposta.solicitanteNome()).isEqualTo("Maria Silva");
+            assertThat(resposta.setorSigla()).isEqualTo("COTIC");
+            assertThat(resposta.interacoes()).isEmpty();
         }
 
         @Test
         @DisplayName("prioridade informada e respeitada")
         void usaPrioridadeInformada() {
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
             when(categoriaRepository.findById(1L)).thenReturn(Optional.of(redeWifi));
             stubSave();
 
             ChamadoResponse resposta = service.abrir(new ChamadoRequest(
-                    "Urgente", "Parou tudo", "Lab 2", Prioridade.ALTA, 1L, 1L));
+                    "Urgente", "Parou tudo", "Lab 2", Prioridade.ALTA, 1L));
 
             assertThat(resposta.prioridade()).isEqualTo(Prioridade.ALTA);
         }
@@ -151,10 +170,10 @@ class ChamadoServiceTest {
         @Test
         @DisplayName("regra 2: apenas SOLICITANTE pode abrir chamado")
         void tecnicoNaoAbreChamado() {
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
 
             assertThatThrownBy(() -> service.abrir(new ChamadoRequest(
-                    "Título", "Descrição", "Local", null, 1L, 4L)))
+                    "Título", "Descrição", "Local", null, 1L)))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("SOLICITANTE");
 
@@ -164,24 +183,12 @@ class ChamadoServiceTest {
         @Test
         @DisplayName("categoria inexistente retorna 404")
         void categoriaInexistente() {
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
             when(categoriaRepository.findById(999L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.abrir(new ChamadoRequest(
-                    "Título", "Descrição", "Local", null, 999L, 1L)))
+                    "Título", "Descrição", "Local", null, 999L)))
                     .isInstanceOf(RecursoNaoEncontradoException.class)
                     .hasMessageContaining("Categoria");
-        }
-
-        @Test
-        @DisplayName("solicitante inexistente retorna 404")
-        void solicitanteInexistente() {
-            when(usuarioRepository.findById(999L)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> service.abrir(new ChamadoRequest(
-                    "Título", "Descrição", "Local", null, 1L, 999L)))
-                    .isInstanceOf(RecursoNaoEncontradoException.class)
-                    .hasMessageContaining("Usuário");
         }
     }
 
@@ -193,23 +200,23 @@ class ChamadoServiceTest {
         @DisplayName("tecnico do setor responsavel assume e o status vira EM_ATENDIMENTO")
         void tecnicoDoSetorAssume() {
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
             stubSave();
 
-            ChamadoResponse resposta = service.assumir(10L, new ChamadoAssumirRequest(4L));
+            ChamadoResponse resposta = service.assumir(10L);
 
             assertThat(resposta.status()).isEqualTo(StatusChamado.EM_ATENDIMENTO);
-            assertThat(resposta.tecnico().id()).isEqualTo(4L);
-            assertThat(resposta.tecnico().setor().sigla()).isEqualTo("COTIC");
+            assertThat(resposta.tecnicoId()).isEqualTo(4L);
+            assertThat(resposta.tecnicoNome()).isEqualTo("Carlos Pereira");
         }
 
         @Test
         @DisplayName("tecnico de outro setor nao pode assumir")
         void tecnicoDeOutroSetor() {
             stubChamado();
-            when(usuarioRepository.findById(6L)).thenReturn(Optional.of(jose));
+            when(usuarioAutenticadoService.atual()).thenReturn(jose);
 
-            assertThatThrownBy(() -> service.assumir(10L, new ChamadoAssumirRequest(6L)))
+            assertThatThrownBy(() -> service.assumir(10L))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("MANUT");
 
@@ -221,9 +228,8 @@ class ChamadoServiceTest {
         @DisplayName("solicitante nao pode assumir chamado")
         void solicitanteNaoAssume() {
             stubChamado();
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
 
-            assertThatThrownBy(() -> service.assumir(10L, new ChamadoAssumirRequest(1L)))
+            assertThatThrownBy(() -> service.assumir(10L))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("TECNICO");
         }
@@ -234,9 +240,9 @@ class ChamadoServiceTest {
             chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
             chamado.setTecnico(carlos);
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
 
-            assertThatThrownBy(() -> service.assumir(10L, new ChamadoAssumirRequest(4L)))
+            assertThatThrownBy(() -> service.assumir(10L))
                     .isInstanceOf(RegraNegocioException.class);
         }
 
@@ -246,9 +252,9 @@ class ChamadoServiceTest {
             chamado.setStatus(StatusChamado.RESOLVIDO);
             chamado.setTecnico(carlos);
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
 
-            assertThatThrownBy(() -> service.assumir(10L, new ChamadoAssumirRequest(4L)))
+            assertThatThrownBy(() -> service.assumir(10L))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("regra 6");
         }
@@ -258,7 +264,7 @@ class ChamadoServiceTest {
         void chamadoInexistente() {
             when(chamadoRepository.findById(999L)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> service.assumir(999L, new ChamadoAssumirRequest(4L)))
+            assertThatThrownBy(() -> service.assumir(999L))
                     .isInstanceOf(RecursoNaoEncontradoException.class);
         }
     }
@@ -277,11 +283,11 @@ class ChamadoServiceTest {
         void tecnicoAtribuidoResolve() {
             assumirAntes();
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
             stubSave();
 
             ChamadoResponse resposta = service.resolver(10L,
-                    new ChamadoResolverRequest(4L, "Roteador reiniciado e configurado"));
+                    new ChamadoResolverRequest("Roteador reiniciado e configurado"));
 
             assertThat(resposta.status()).isEqualTo(StatusChamado.RESOLVIDO);
             assertThat(resposta.solucao()).isEqualTo("Roteador reiniciado e configurado");
@@ -293,10 +299,10 @@ class ChamadoServiceTest {
         void outroTecnicoNaoResolve() {
             assumirAntes();
             stubChamado();
-            when(usuarioRepository.findById(6L)).thenReturn(Optional.of(jose));
+            when(usuarioAutenticadoService.atual()).thenReturn(jose);
 
             assertThatThrownBy(() -> service.resolver(10L,
-                    new ChamadoResolverRequest(6L, "Tentativa indevida")))
+                    new ChamadoResolverRequest("Tentativa indevida")))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("técnico atribuído");
 
@@ -307,9 +313,9 @@ class ChamadoServiceTest {
         @DisplayName("chamado ABERTO precisa ser assumido antes de ser resolvido")
         void chamadoAbertoNaoResolveDireto() {
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
 
-            assertThatThrownBy(() -> service.resolver(10L, new ChamadoResolverRequest(4L, "Solução")))
+            assertThatThrownBy(() -> service.resolver(10L, new ChamadoResolverRequest("Solução")))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("ABERTO -> RESOLVIDO");
         }
@@ -320,9 +326,9 @@ class ChamadoServiceTest {
             assumirAntes();
             chamado.setStatus(StatusChamado.RESOLVIDO);
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
 
-            assertThatThrownBy(() -> service.resolver(10L, new ChamadoResolverRequest(4L, "De novo")))
+            assertThatThrownBy(() -> service.resolver(10L, new ChamadoResolverRequest("De novo")))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("regra 6");
         }
@@ -336,10 +342,9 @@ class ChamadoServiceTest {
         @DisplayName("solicitante cancela chamado ABERTO e dataFechamento e preenchida")
         void solicitanteCancela() {
             stubChamado();
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
             stubSave();
 
-            ChamadoResponse resposta = service.cancelar(10L, new ChamadoCancelarRequest(1L));
+            ChamadoResponse resposta = service.cancelar(10L);
 
             assertThat(resposta.status()).isEqualTo(StatusChamado.CANCELADO);
             assertThat(resposta.dataFechamento()).isNotNull();
@@ -349,10 +354,9 @@ class ChamadoServiceTest {
         @DisplayName("quem nao e o solicitante nao pode cancelar")
         void outroUsuarioNaoCancela() {
             stubChamado();
-            when(usuarioRepository.findById(3L)).thenReturn(Optional.of(
-                    new Usuario("Outra Pessoa", "outra@ifrn.edu.br", "777", TipoUsuario.SOLICITANTE, null)));
+            when(usuarioAutenticadoService.atual()).thenReturn(joao);
 
-            assertThatThrownBy(() -> service.cancelar(10L, new ChamadoCancelarRequest(3L)))
+            assertThatThrownBy(() -> service.cancelar(10L))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("solicitante");
         }
@@ -363,9 +367,8 @@ class ChamadoServiceTest {
             chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
             chamado.setTecnico(carlos);
             stubChamado();
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
 
-            assertThatThrownBy(() -> service.cancelar(10L, new ChamadoCancelarRequest(1L)))
+            assertThatThrownBy(() -> service.cancelar(10L))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("EM_ATENDIMENTO -> CANCELADO");
         }
@@ -379,7 +382,6 @@ class ChamadoServiceTest {
         @DisplayName("solicitante registra interacao em chamado aberto")
         void solicitanteRegistraInteracao() {
             stubChamado();
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
             when(interacaoRepository.save(any(Interacao.class))).thenAnswer(inv -> {
                 Interacao i = inv.getArgument(0);
                 i.setId(100L);
@@ -387,15 +389,17 @@ class ChamadoServiceTest {
             });
 
             InteracaoResponse resposta = service.registrarInteracao(10L,
-                    new InteracaoRequest("Já reiniciamos o roteador, sem sucesso.", 1L));
+                    new InteracaoRequest("Já reiniciamos o roteador, sem sucesso."));
 
             assertThat(resposta.id()).isEqualTo(100L);
-            assertThat(resposta.autor().id()).isEqualTo(1L);
+            assertThat(resposta.autorId()).isEqualTo(1L);
+            assertThat(resposta.autorNome()).isEqualTo("Maria Silva");
             assertThat(resposta.dataHora()).isNotNull();
 
             ArgumentCaptor<Interacao> captor = ArgumentCaptor.forClass(Interacao.class);
             verify(interacaoRepository).save(captor.capture());
             assertThat(captor.getValue().getChamado().getId()).isEqualTo(10L);
+            assertThat(captor.getValue().getAutor().getId()).isEqualTo(1L);
         }
 
         @Test
@@ -404,21 +408,22 @@ class ChamadoServiceTest {
             chamado.setStatus(StatusChamado.EM_ATENDIMENTO);
             chamado.setTecnico(carlos);
             stubChamado();
-            when(usuarioRepository.findById(4L)).thenReturn(Optional.of(carlos));
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
             when(interacaoRepository.save(any(Interacao.class))).thenAnswer(inv -> inv.getArgument(0));
 
-            InteracaoResponse resposta = service.registrarInteracao(10L, new InteracaoRequest("A caminho.", 4L));
+            InteracaoResponse resposta = service.registrarInteracao(10L, new InteracaoRequest("A caminho."));
 
             assertThat(resposta.texto()).isEqualTo("A caminho.");
+            assertThat(resposta.autorId()).isEqualTo(4L);
         }
 
         @Test
         @DisplayName("regra 7: quem nao participa do chamado nao registra interacao")
         void estranhoNaoRegistraInteracao() {
             stubChamado();
-            when(usuarioRepository.findById(6L)).thenReturn(Optional.of(jose));
+            when(usuarioAutenticadoService.atual()).thenReturn(jose);
 
-            assertThatThrownBy(() -> service.registrarInteracao(10L, new InteracaoRequest("Palpite", 6L)))
+            assertThatThrownBy(() -> service.registrarInteracao(10L, new InteracaoRequest("Palpite")))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("regra 7");
 
@@ -430,24 +435,28 @@ class ChamadoServiceTest {
         void chamadoCanceladoNaoAceitaInteracao() {
             chamado.setStatus(StatusChamado.CANCELADO);
             stubChamado();
-            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(maria));
 
-            assertThatThrownBy(() -> service.registrarInteracao(10L, new InteracaoRequest("Oi?", 1L)))
+            assertThatThrownBy(() -> service.registrarInteracao(10L, new InteracaoRequest("Oi?")))
                     .isInstanceOf(RegraNegocioException.class)
                     .hasMessageContaining("regra 6");
         }
     }
 
     @Nested
-    @DisplayName("Consultas e filtros")
+    @DisplayName("Consultas, filtros e visibilidade por perfil")
     class Consultas {
+
+        private void stubLista() {
+            when(chamadoRepository.buscarPorFiltro(any(), any(), any(), any(), any(), any(),
+                    anyBoolean(), any(), anyBoolean(), any(), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(chamado)));
+        }
 
         @Test
         @DisplayName("filtro por periodo vira os limites do dia e as flags correspondentes")
         void convertePeriodoParaLimitesDoDia() {
-            when(chamadoRepository.buscarPorFiltro(any(), any(), any(), any(), any(), any(),
-                    anyBoolean(), any(), anyBoolean(), any(), any(Pageable.class)))
-                    .thenReturn(new PageImpl<>(List.of(chamado)));
+            when(usuarioAutenticadoService.atual()).thenReturn(admin);
+            stubLista();
 
             Page<ChamadoResponse> pagina = service.listar(
                     new ChamadoFiltro(StatusChamado.ABERTO, null, 1L, null, null, null,
@@ -465,21 +474,50 @@ class ChamadoServiceTest {
         }
 
         @Test
-        @DisplayName("sem periodo informado, as flags de data vao desligadas")
-        void semPeriodoAsFlagsVaoDesligadas() {
-            when(chamadoRepository.buscarPorFiltro(any(), any(), any(), any(), any(), any(),
-                    anyBoolean(), any(), anyBoolean(), any(), any(Pageable.class)))
-                    .thenReturn(Page.empty());
+        @DisplayName("solicitante so lista os proprios chamados, mesmo informando outro solicitanteId")
+        void solicitanteTemFiltroForcado() {
+            stubLista();
 
-            service.listar(ChamadoFiltro.vazio(), PageRequest.of(0, 10));
+            service.listar(new ChamadoFiltro(null, null, null, null, 999L, null, null, null),
+                    PageRequest.of(0, 10));
 
-            verify(chamadoRepository).buscarPorFiltro(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+            verify(chamadoRepository).buscarPorFiltro(
+                    isNull(), isNull(), isNull(), isNull(), eq(1L), isNull(),
+                    eq(false), isNull(), eq(false), isNull(), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("tecnico so lista os chamados do seu setor")
+        void tecnicoTemSetorForcado() {
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
+            stubLista();
+
+            service.listar(new ChamadoFiltro(null, null, 2L, null, null, null, null, null),
+                    PageRequest.of(0, 10));
+
+            verify(chamadoRepository).buscarPorFiltro(
+                    isNull(), isNull(), eq(1L), isNull(), isNull(), isNull(),
+                    eq(false), isNull(), eq(false), isNull(), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("admin lista sem restricao de perfil")
+        void adminListaTudo() {
+            when(usuarioAutenticadoService.atual()).thenReturn(admin);
+            stubLista();
+
+            service.listar(new ChamadoFiltro(null, null, 2L, null, 99L, null, null, null),
+                    PageRequest.of(0, 10));
+
+            verify(chamadoRepository).buscarPorFiltro(
+                    isNull(), isNull(), eq(2L), isNull(), eq(99L), isNull(),
                     eq(false), isNull(), eq(false), isNull(), any(Pageable.class));
         }
 
         @Test
         @DisplayName("usuario inexistente em GET /usuarios/{id}/chamados retorna 404")
         void usuarioInexistenteNaListagemPorUsuario() {
+            when(usuarioAutenticadoService.atual()).thenReturn(admin);
             when(usuarioRepository.existsById(999L)).thenReturn(false);
 
             assertThatThrownBy(() -> service.listarPorUsuario(999L, null, PageRequest.of(0, 10)))
@@ -487,7 +525,14 @@ class ChamadoServiceTest {
         }
 
         @Test
-        @DisplayName("detalhe do chamado traz o historico de interacoes ordenado pelo repository")
+        @DisplayName("solicitante nao consulta chamados de outro usuario (403)")
+        void solicitanteNaoConsultaOutroUsuario() {
+            assertThatThrownBy(() -> service.listarPorUsuario(2L, null, PageRequest.of(0, 10)))
+                    .isInstanceOf(AcessoNegadoException.class);
+        }
+
+        @Test
+        @DisplayName("detalhe do chamado traz o historico de interacoes")
         void detalheComInteracoes() {
             stubChamado();
             Interacao interacao = new Interacao("Abertura registrada", LocalDateTime.now(), chamado, maria);
@@ -497,15 +542,47 @@ class ChamadoServiceTest {
             ChamadoResponse resposta = service.buscarPorId(10L);
 
             assertThat(resposta.interacoes()).hasSize(1);
-            assertThat(resposta.interacoes().get(0).autor().nome()).isEqualTo("Maria Silva");
+            assertThat(resposta.interacoes().get(0).autorNome()).isEqualTo("Maria Silva");
         }
 
         @Test
-        @DisplayName("listagem sem historico de interacoes (interacoes vazias)")
+        @DisplayName("solicitante nao consulta chamado de outra pessoa (403)")
+        void solicitanteNaoVeChamadoDeOutro() {
+            stubChamado();
+            when(usuarioAutenticadoService.atual()).thenReturn(joao);
+
+            assertThatThrownBy(() -> service.buscarPorId(10L))
+                    .isInstanceOf(AcessoNegadoException.class)
+                    .hasMessageContaining("próprios");
+        }
+
+        @Test
+        @DisplayName("tecnico nao consulta chamado de outro setor (403)")
+        void tecnicoNaoVeChamadoDeOutroSetor() {
+            stubChamado();
+            when(usuarioAutenticadoService.atual()).thenReturn(jose);
+
+            assertThatThrownBy(() -> service.buscarPorId(10L))
+                    .isInstanceOf(AcessoNegadoException.class)
+                    .hasMessageContaining("setor");
+        }
+
+        @Test
+        @DisplayName("admin consulta qualquer chamado")
+        void adminVeQualquerChamado() {
+            stubChamado();
+            when(usuarioAutenticadoService.atual()).thenReturn(admin);
+            when(interacaoRepository.findByChamadoIdOrderByDataHoraAsc(10L)).thenReturn(List.of());
+
+            ChamadoResponse resposta = service.buscarPorId(10L);
+
+            assertThat(resposta.id()).isEqualTo(10L);
+        }
+
+        @Test
+        @DisplayName("listagem sem historico de interacoes devolve lista vazia")
         void listagemNaoCarregaInteracoes() {
-            when(chamadoRepository.buscarPorFiltro(any(), any(), any(), any(), any(), any(),
-                    anyBoolean(), any(), anyBoolean(), any(), any(Pageable.class)))
-                    .thenReturn(new PageImpl<>(List.of(chamado)));
+            stubLista();
 
             Page<ChamadoResponse> pagina = service.listar(ChamadoFiltro.vazio(), PageRequest.of(0, 10));
 

@@ -1,6 +1,6 @@
 package br.edu.ifrn.chamados.dto;
 
-import br.edu.ifrn.chamados.model.Interacao;
+import br.edu.ifrn.chamados.model.TipoUsuario;
 
 import java.time.LocalDateTime;
 
@@ -11,14 +11,8 @@ public record InteracaoResponse(
         Long id,
         String texto,
         LocalDateTime dataHora,
-        UsuarioResponse autor
+        Long autorId,
+        String autorNome,
+        TipoUsuario autorTipo
 ) {
-
-    public static InteracaoResponse de(Interacao interacao) {
-        return new InteracaoResponse(
-                interacao.getId(),
-                interacao.getTexto(),
-                interacao.getDataHora(),
-                UsuarioResponse.de(interacao.getAutor()));
-    }
 }

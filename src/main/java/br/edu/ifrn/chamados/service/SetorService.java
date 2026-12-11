@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.SetorRequest;
 import br.edu.ifrn.chamados.dto.SetorResponse;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.SetorMapper;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
 import br.edu.ifrn.chamados.repository.ChamadoRepository;
@@ -27,47 +28,52 @@ public class SetorService {
     private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final ChamadoRepository chamadoRepository;
+    private final SetorMapper setorMapper;
 
     public SetorService(SetorRepository setorRepository,
                         CategoriaRepository categoriaRepository,
                         UsuarioRepository usuarioRepository,
-                        ChamadoRepository chamadoRepository) {
+                        ChamadoRepository chamadoRepository,
+                        SetorMapper setorMapper) {
         this.setorRepository = setorRepository;
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
         this.chamadoRepository = chamadoRepository;
+        this.setorMapper = setorMapper;
     }
 
     @Transactional
     public SetorResponse criar(SetorRequest request) {
-        String sigla = normalizar(request.sigla());
-        if (setorRepository.existsBySiglaIgnoreCase(sigla)) {
-            throw new RegraNegocioException("Já existe um setor cadastrado com a sigla '%s'.".formatted(sigla));
+        SetorRequest normalizado = normalizar(request);
+        if (setorRepository.existsBySiglaIgnoreCase(normalizado.sigla())) {
+            throw new RegraNegocioException(
+                    "Já existe um setor cadastrado com a sigla '%s'.".formatted(normalizado.sigla()));
         }
-        Setor setor = setorRepository.save(new Setor(normalizar(request.nome()), sigla));
-        return SetorResponse.de(setor);
+        Setor setor = setorMapper.toEntity(normalizado);
+        return setorMapper.toResponse(setorRepository.save(setor));
     }
 
     @Transactional(readOnly = true)
     public Page<SetorResponse> listar(String nome, Pageable pageable) {
-        return setorRepository.buscarPorFiltro(filtroOpcional(nome), pageable).map(SetorResponse::de);
+        return setorRepository.buscarPorFiltro(filtroOpcional(nome), pageable)
+                .map(setorMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public SetorResponse buscarPorId(Long id) {
-        return SetorResponse.de(carregar(id));
+        return setorMapper.toResponse(carregar(id));
     }
 
     @Transactional
     public SetorResponse atualizar(Long id, SetorRequest request) {
         Setor setor = carregar(id);
-        String sigla = normalizar(request.sigla());
-        if (setorRepository.existsBySiglaIgnoreCaseAndIdNot(sigla, id)) {
-            throw new RegraNegocioException("A sigla '%s' já pertence a outro setor.".formatted(sigla));
+        SetorRequest normalizado = normalizar(request);
+        if (setorRepository.existsBySiglaIgnoreCaseAndIdNot(normalizado.sigla(), id)) {
+            throw new RegraNegocioException(
+                    "A sigla '%s' já pertence a outro setor.".formatted(normalizado.sigla()));
         }
-        setor.setNome(normalizar(request.nome()));
-        setor.setSigla(sigla);
-        return SetorResponse.de(setorRepository.save(setor));
+        setorMapper.updateEntity(normalizado, setor);
+        return setorMapper.toResponse(setorRepository.save(setor));
     }
 
     /**
@@ -96,6 +102,10 @@ public class SetorService {
     private Setor carregar(Long id) {
         return setorRepository.findById(id)
                 .orElseThrow(() -> RecursoNaoEncontradoException.de("Setor", id));
+    }
+
+    private SetorRequest normalizar(SetorRequest request) {
+        return new SetorRequest(normalizar(request.nome()), normalizar(request.sigla()));
     }
 
     private String normalizar(String valor) {

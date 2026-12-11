@@ -44,6 +44,9 @@ services:
       DB_USERNAME: ${POSTGRES_USER:-chamados}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-chamados123}
       SERVER_PORT: 8080
+      # Segredo de desenvolvimento (>= 32 bytes). Sobrescreva com JWT_SECRET em produção.
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-0123456789abcdef}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-3600000}
     ports:
       - "${API_PORT:-8080}:8080"
 

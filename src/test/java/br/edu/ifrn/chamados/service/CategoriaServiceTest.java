@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.CategoriaRequest;
 import br.edu.ifrn.chamados.dto.CategoriaResponse;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.CategoriaMapper;
 import br.edu.ifrn.chamados.model.Categoria;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
@@ -13,8 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.springframework.data.domain.PageRequest;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -40,7 +41,8 @@ class CategoriaServiceTest {
     @Mock
     private ChamadoRepository chamadoRepository;
 
-    @InjectMocks
+    private final CategoriaMapper categoriaMapper = Mappers.getMapper(CategoriaMapper.class);
+
     private CategoriaService service;
 
     private Setor cotic;
@@ -52,6 +54,7 @@ class CategoriaServiceTest {
         cotic.setId(1L);
         redeWifi = new Categoria("Rede e Wi-Fi", "Falhas de conectividade", cotic);
         redeWifi.setId(1L);
+        service = new CategoriaService(categoriaRepository, setorRepository, chamadoRepository, categoriaMapper);
     }
 
     @Test
@@ -70,7 +73,7 @@ class CategoriaServiceTest {
         assertThat(resposta.id()).isEqualTo(7L);
         assertThat(resposta.nome()).isEqualTo("Impressoras");
         assertThat(resposta.descricao()).isEqualTo("Problemas de impressão");
-        assertThat(resposta.setor().sigla()).isEqualTo("COTIC");
+        assertThat(resposta.setorSigla()).isEqualTo("COTIC");
     }
 
     @Test

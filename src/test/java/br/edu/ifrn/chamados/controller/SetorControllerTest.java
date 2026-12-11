@@ -2,13 +2,18 @@ package br.edu.ifrn.chamados.controller;
 
 import br.edu.ifrn.chamados.dto.SetorResponse;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.security.JwtAuthenticationFilter;
 import br.edu.ifrn.chamados.service.CategoriaService;
 import br.edu.ifrn.chamados.service.SetorService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,7 +31,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Testes da camada web de setores: criacao (201), atualizacao (200) e exclusao (204/409).
  */
-@WebMvcTest(SetorController.class)
+@WebMvcTest(controllers = SetorController.class, excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = JwtAuthenticationFilter.class))
+@AutoConfigureMockMvc(addFilters = false)
+@WithMockUser(roles = {"ADMIN", "SOLICITANTE", "TECNICO"})
 class SetorControllerTest {
 
     @Autowired

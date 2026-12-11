@@ -1,7 +1,5 @@
 package br.edu.ifrn.chamados.controller;
 
-import br.edu.ifrn.chamados.dto.ChamadoAssumirRequest;
-import br.edu.ifrn.chamados.dto.ChamadoCancelarRequest;
 import br.edu.ifrn.chamados.dto.ChamadoFiltro;
 import br.edu.ifrn.chamados.dto.ChamadoRequest;
 import br.edu.ifrn.chamados.dto.ChamadoResolverRequest;
@@ -18,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,8 +33,9 @@ import java.time.LocalDate;
 /**
  * Endpoints de chamados: abertura, consultas, transicoes de status e interacoes.
  *
- * <p>Exemplo de listagem com filtros combinaveis:<br>
- * {@code GET /chamados?status=ABERTO&setorId=1&prioridade=ALTA&page=0&size=10&sort=dataAbertura,desc}</p>
+ * <p>Os ids de autor nao vem mais no corpo: sao extraidos do token JWT pelo service.
+ * O {@code @PreAuthorize} barra perfis errados antes de chegar a regra de negocio; as
+ * regras de posse e de setor continuam no {@link ChamadoService}.</p>
  */
 @RestController
 @RequestMapping("/chamados")
@@ -49,6 +49,7 @@ public class ChamadoController {
 
     /** Abre um chamado. 201 + header Location (regras 1 e 2). */
     @PostMapping
+    @PreAuthorize("hasRole('SOLICITANTE')")
     public ResponseEntity<ChamadoResponse> abrir(@Valid @RequestBody ChamadoRequest request,
                                                  UriComponentsBuilder uriBuilder) {
         ChamadoResponse response = chamadoService.abrir(request);
@@ -56,7 +57,7 @@ public class ChamadoController {
         return ResponseEntity.created(location).body(response);
     }
 
-    /** Lista paginada de chamados com filtros opcionais (status, prioridade, setor, periodo...). */
+    /** Lista paginada; o service limita o resultado ao perfil do usuario autenticado. */
     @GetMapping
     public PageResponse<ChamadoResponse> listar(
             @RequestParam(required = false) StatusChamado status,
@@ -74,32 +75,36 @@ public class ChamadoController {
         return PageResponse.de(chamadoService.listar(filtro, pageable));
     }
 
-    /** Detalha o chamado com o historico de interacoes. */
+    /** Detalha o chamado com o historico de interacoes (dono, setor ou ADMIN). */
     @GetMapping("/{id}")
     public ChamadoResponse buscarPorId(@PathVariable Long id) {
         return chamadoService.buscarPorId(id);
     }
 
-    /** Tecnico assume o chamado: ABERTO -&gt; EM_ATENDIMENTO (regra 3). */
+    /** Tecnico autenticado assume o chamado: ABERTO -&gt; EM_ATENDIMENTO (regra 3). */
     @PatchMapping("/{id}/assumir")
-    public ChamadoResponse assumir(@PathVariable Long id, @Valid @RequestBody ChamadoAssumirRequest request) {
-        return chamadoService.assumir(id, request);
+    @PreAuthorize("hasRole('TECNICO')")
+    public ChamadoResponse assumir(@PathVariable Long id) {
+        return chamadoService.assumir(id);
     }
 
     /** Tecnico atribuido resolve o chamado, informando a solucao obrigatoria (regra 4). */
     @PatchMapping("/{id}/resolver")
+    @PreAuthorize("hasRole('TECNICO')")
     public ChamadoResponse resolver(@PathVariable Long id, @Valid @RequestBody ChamadoResolverRequest request) {
         return chamadoService.resolver(id, request);
     }
 
-    /** Solicitante cancela o chamado enquanto ele estiver ABERTO (regra 5). */
+    /** Solicitante autenticado cancela o proprio chamado enquanto ele estiver ABERTO (regra 5). */
     @PatchMapping("/{id}/cancelar")
-    public ChamadoResponse cancelar(@PathVariable Long id, @Valid @RequestBody ChamadoCancelarRequest request) {
-        return chamadoService.cancelar(id, request);
+    @PreAuthorize("hasRole('SOLICITANTE')")
+    public ChamadoResponse cancelar(@PathVariable Long id) {
+        return chamadoService.cancelar(id);
     }
 
     /** Registra uma interacao no chamado (regras 6 e 7). 201 + header Location. */
     @PostMapping("/{id}/interacoes")
+    @PreAuthorize("hasAnyRole('SOLICITANTE', 'TECNICO')")
     public ResponseEntity<InteracaoResponse> registrarInteracao(
             @PathVariable Long id,
             @Valid @RequestBody InteracaoRequest request,

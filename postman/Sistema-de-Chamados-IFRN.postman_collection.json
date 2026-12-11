@@ -1,150 +1,548 @@
 {
   "info": {
-    "name": "Sistema de Chamados do IFRN",
-    "description": "Todas as requisicoes da secao 4 do enunciado (DSC - Projeto API REST - Sistema de Chamados).\n\n**Como executar**\n1. Na raiz do projeto: `docker compose up --build` (API em http://localhost:8080).\n2. Importe esta colecao no Postman (ou no Insomnia, que le o mesmo formato).\n3. Rode as pastas na ordem 1 -> 6.\n\n**Variaveis**\n- `baseUrl`: http://localhost:8080\n- `idSetorNovo`, `idCategoriaNova`, `idSolicitanteNovo`, `idTecnicoNovo`, `idChamadoNovo`, `idChamadoAlta`: preenchidas automaticamente pelos POST de criacao (script de teste).\n\n**Dados iniciais** (criados pelas migrations): setores 1=COTIC, 2=MANUT, 3=BIB; categorias 1 a 6; usuarios 1 a 3 = SOLICITANTE e 4 a 7 = TECNICO (4 e 5 = COTIC, 6 = MANUT, 7 = BIB); chamados 1=ABERTO, 2=EM_ATENDIMENTO, 3=RESOLVIDO, 4=CANCELADO.",
+    "name": "Sistema de Chamados do IFRN - v2 (JWT)",
+    "description": "Coleção completa da API v2: autenticação JWT, DTOs, perfis, fluxo de chamado e casos de 401/403/409. Execute na ordem; os scripts salvam tokens e ids nas variáveis da coleção.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "tokenAdmin",
+      "value": ""
+    },
+    {
+      "key": "tokenSolicitante",
+      "value": ""
+    },
+    {
+      "key": "tokenTecnico",
+      "value": ""
+    },
+    {
+      "key": "tokenTecnicoOutro",
+      "value": ""
+    },
+    {
+      "key": "tokenTecnicoCriado",
+      "value": ""
+    },
+    {
+      "key": "idAdmin",
+      "value": "8"
+    },
+    {
+      "key": "idSolicitante",
+      "value": "1"
+    },
+    {
+      "key": "idTecnico",
+      "value": "4"
+    },
+    {
+      "key": "idSetor",
+      "value": ""
+    },
+    {
+      "key": "siglaSetor",
+      "value": ""
+    },
+    {
+      "key": "idCategoria",
+      "value": ""
+    },
+    {
+      "key": "idTecnicoCriado",
+      "value": ""
+    },
+    {
+      "key": "emailTecnicoCriado",
+      "value": ""
+    },
+    {
+      "key": "chamadoId",
+      "value": ""
+    }
+  ],
   "item": [
     {
-      "name": "1. Setores",
-      "description": "Cadastro basico de setores. A regra 8 vale para o DELETE.",
+      "name": "01 - Autenticação (JWT)",
+      "description": "Login dos perfis e cadastro público. Os scripts salvam os tokens nas variáveis da coleção.",
       "item": [
         {
-          "name": "Listar setores (paginado)",
+          "name": "Login ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Credenciais do ADMIN criado pela migration V5.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ifrn.edu.br\",\n  \"senha\": \"Admin@2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"tokenAdmin\", pm.response.json().token);",
+                  "pm.collectionVariables.set(\"idAdmin\", pm.response.json().usuarioId);",
+                  "pm.test(\"perfil ADMIN\", function () { pm.expect(pm.response.json().perfil).to.eql(\"ADMIN\"); });",
+                  "pm.test(\"sem senha na resposta\", function () { pm.expect(pm.response.text()).to.not.include(\"senha\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login SOLICITANTE (Maria)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"maria.silva@ifrn.edu.br\",\n  \"senha\": \"ifrn@2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"tokenSolicitante\", pm.response.json().token);",
+                  "pm.collectionVariables.set(\"idSolicitante\", pm.response.json().usuarioId);",
+                  "pm.test(\"perfil SOLICITANTE\", function () { pm.expect(pm.response.json().perfil).to.eql(\"SOLICITANTE\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login TECNICO (Carlos/COTIC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"carlos.pereira@ifrn.edu.br\",\n  \"senha\": \"ifrn@2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"tokenTecnico\", pm.response.json().token);",
+                  "pm.collectionVariables.set(\"idTecnico\", pm.response.json().usuarioId);",
+                  "pm.test(\"perfil TECNICO\", function () { pm.expect(pm.response.json().perfil).to.eql(\"TECNICO\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login TECNICO de outro setor (José/MANUT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jose.santos@ifrn.edu.br\",\n  \"senha\": \"ifrn@2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"tokenTecnicoOutro\", pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar SOLICITANTE (público)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/registrar",
+            "description": "O cadastro público cria sempre SOLICITANTE, mesmo que o cliente tente outro perfil (o DTO nem aceita tipo).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Aluno Postman\",\n  \"email\": \"aluno.{{$timestamp}}@ifrn.edu.br\",\n  \"senha\": \"senha123\",\n  \"matricula\": \"2026{{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"sempre SOLICITANTE\", function () { pm.expect(pm.response.json().tipo).to.eql(\"SOLICITANTE\"); });",
+                  "pm.test(\"sem senha na resposta\", function () { pm.expect(pm.response.text()).to.not.include(\"senha\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar e-mail duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/registrar",
+            "description": "E-mail único: 409.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria Duplicada\",\n  \"email\": \"maria.silva@ifrn.edu.br\",\n  \"senha\": \"senha123\",\n  \"matricula\": \"999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login com senha inválida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ifrn.edu.br\",\n  \"senha\": \"errada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Cadastros básicos (ADMIN)",
+      "description": "Setores e categorias são lidos por qualquer autenticado; escrita exige ADMIN. Usuários são área administrativa.",
+      "item": [
+        {
+          "name": "Listar setores",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores?page=0&size=10&sort=nome,asc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores"
-              ],
-              "query": [
+            "url": "{{baseUrl}}/setores?page=0&size=10&sort=nome,asc",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "nome,asc"
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
                 }
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
-          "name": "Listar setores filtrando por nome",
+          "name": "Criar setor (ADMIN)",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores?nome=manut",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores"
-              ],
-              "query": [
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/setores",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "nome",
-                  "value": "manut"
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
                 }
               ]
             },
-            "description": "Filtro 'contem', sem diferenciar maiusculas."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Setor de Teste {{$timestamp}}\",\n  \"sigla\": \"T{{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"idSetor\", pm.response.json().id);",
+                  "pm.collectionVariables.set(\"siglaSetor\", pm.response.json().sigla);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar setor (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/setores/{{idSetor}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Setor de Teste Atualizado\",\n  \"sigla\": \"{{siglaSetor}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "Detalhar setor",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Detalhar setor inexistente (404)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores/999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "999"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Criar setor (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/setores",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Coordenação de Apoio Acadêmico\",\n  \"sigla\": \"CAAC\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            "url": "{{baseUrl}}/setores/{{idSetor}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
                 }
-              }
+              ]
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idSetorNovo', pm.response.json().id);",
-                  "console.log('idSetorNovo = ' + pm.collectionVariables.get('idSetorNovo));"
-                ]
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
               }
             }
           ]
         },
         {
-          "name": "Criar setor com sigla duplicada (409)",
+          "name": "Categorias de um setor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/setores/1/categorias?page=0&size=10",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar categoria (ADMIN)",
           "request": {
             "method": "POST",
             "header": [
@@ -153,18 +551,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/setores",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores"
+            "url": "{{baseUrl}}/categorias",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Outro setor\",\n  \"sigla\": \"cotic\"\n}",
+              "raw": "{\n  \"nome\": \"Categoria de Teste {{$timestamp}}\",\n  \"descricao\": \"Categoria criada pela coleção Postman.\",\n  \"setorId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -172,41 +573,22 @@
               }
             }
           },
-          "response": []
-        },
-        {
-          "name": "Criar setor com campos vazios (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/setores",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"\",\n  \"sigla\": \"\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"idCategoria\", pm.response.json().id);"
+                ],
+                "type": "text/javascript"
               }
             }
-          },
-          "response": []
+          ]
         },
         {
-          "name": "Atualizar setor (200)",
+          "name": "Atualizar categoria (ADMIN)",
           "request": {
             "method": "PUT",
             "header": [
@@ -215,19 +597,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/setores/{{idSetorNovo}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "{{idSetorNovo}}"
+            "url": "{{baseUrl}}/categorias/{{idCategoria}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Coordenação de Apoio Acadêmico e Estudantil\",\n  \"sigla\": \"CAAC\"\n}",
+              "raw": "{\n  \"nome\": \"Categoria de Teste Atualizada\",\n  \"descricao\": \"Categoria atualizada pela coleção Postman.\",\n  \"setorId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -235,268 +619,143 @@
               }
             }
           },
-          "response": []
-        },
-        {
-          "name": "Excluir setor com chamados vinculados (409 - regra 8)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "1"
-              ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
             }
-          },
-          "response": []
-        },
-        {
-          "name": "Excluir o setor criado (204)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores/{{idSetorNovo}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "{{idSetorNovo}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar categorias do setor",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores/1/categorias?page=0&size=10&sort=nome,asc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "1",
-                "categorias"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "nome,asc"
-                }
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "2. Categorias",
-      "description": "Cadastro basico de categorias. A regra 8 vale para o DELETE.",
-      "item": [
-        {
-          "name": "Listar categorias (paginado)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias?page=0&size=10&sort=nome,asc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "nome,asc"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar categorias por nome",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias?nome=wi-fi",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
-              ],
-              "query": [
-                {
-                  "key": "nome",
-                  "value": "wi-fi"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar categorias por setor",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias?setorId=1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
-              ],
-              "query": [
-                {
-                  "key": "setorId",
-                  "value": "1"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar categorias com filtros combinados",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias?setorId=2&nome=projetor",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
-              ],
-              "query": [
-                {
-                  "key": "setorId",
-                  "value": "2"
-                },
-                {
-                  "key": "nome",
-                  "value": "projetor"
-                }
-              ]
-            }
-          },
-          "response": []
+          ]
         },
         {
           "name": "Detalhar categoria",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Detalhar categoria inexistente (404)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias/999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias",
-                "999"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Criar categoria (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/categorias",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Telefonia e Ramais\",\n  \"descricao\": \"Ramais sem sinal, ruido na linha e mudanca de numero.\",\n  \"setorId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            "url": "{{baseUrl}}/categorias/{{idCategoria}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
                 }
-              }
+              ]
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idCategoriaNova', pm.response.json().id);",
-                  "console.log('idCategoriaNova = ' + pm.collectionVariables.get('idCategoriaNova));"
-                ]
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
               }
             }
           ]
         },
         {
-          "name": "Criar categoria em setor inexistente (404)",
+          "name": "Excluir categoria (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/categorias/{{idCategoria}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 204\", function () { pm.response.to.have.status(204); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Excluir setor (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/setores/{{idSetor}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 204\", function () { pm.response.to.have.status(204); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar usuários (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/usuarios?page=0&size=10&sort=nome,asc",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar TECNICO (ADMIN)",
           "request": {
             "method": "POST",
             "header": [
@@ -505,18 +764,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categorias",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
+            "url": "{{baseUrl}}/usuarios",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Categoria orfa\",\n  \"descricao\": \"Setor nao existe.\",\n  \"setorId\": 999\n}",
+              "raw": "{\n  \"nome\": \"Técnico Postman\",\n  \"email\": \"tecnico.{{$timestamp}}@ifrn.edu.br\",\n  \"matricula\": \"2026{{$timestamp}}\",\n  \"senha\": \"senha123\",\n  \"tipo\": \"TECNICO\",\n  \"setorId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -524,10 +786,24 @@
               }
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"idTecnicoCriado\", pm.response.json().id);",
+                  "pm.collectionVariables.set(\"emailTecnicoCriado\", pm.response.json().email);",
+                  "pm.test(\"sem senha na resposta\", function () { pm.expect(pm.response.text()).to.not.include(\"senha\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
-          "name": "Criar categoria sem setorId (400)",
+          "name": "Login do TECNICO criado",
           "request": {
             "method": "POST",
             "header": [
@@ -536,18 +812,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categorias",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias"
-              ]
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Sem setor\",\n  \"descricao\": \"Falta o setorId.\"\n}",
+              "raw": "{\n  \"email\": \"{{emailTecnicoCriado}}\",\n  \"senha\": \"senha123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -555,10 +827,22 @@
               }
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"tokenTecnicoCriado\", pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
-          "name": "Atualizar categoria (200)",
+          "name": "Atualizar TECNICO (ADMIN)",
           "request": {
             "method": "PUT",
             "header": [
@@ -567,19 +851,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categorias/{{idCategoriaNova}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias",
-                "{{idCategoriaNova}}"
+            "url": "{{baseUrl}}/usuarios/{{idTecnicoCriado}}",
+            "description": "Senha nula/ausente preserva a senha atual.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Telefonia, Ramais e PABX\",\n  \"descricao\": \"Ramais sem sinal, ruido na linha, PABX e mudanca de numero.\",\n  \"setorId\": 2\n}",
+              "raw": "{\n  \"nome\": \"Técnico Postman Atualizado\",\n  \"email\": \"{{emailTecnicoCriado}}\",\n  \"matricula\": \"2026000001\",\n  \"tipo\": \"TECNICO\",\n  \"setorId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -587,561 +873,122 @@
               }
             }
           },
-          "response": []
-        },
-        {
-          "name": "Excluir categoria com chamados vinculados (409 - regra 8)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Excluir a categoria criada (204)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categorias/{{idCategoriaNova}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categorias",
-                "{{idCategoriaNova}}"
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "3. Usuarios",
-      "description": "Solicitantes e tecnicos. E-mail duplicado retorna 409.",
-      "item": [
-        {
-          "name": "Listar usuarios (paginado)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios?page=0&size=10&sort=nome,asc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "nome,asc"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar usuarios por nome",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios?nome=maria",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ],
-              "query": [
-                {
-                  "key": "nome",
-                  "value": "maria"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar usuarios por tipo",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios?tipo=TECNICO",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ],
-              "query": [
-                {
-                  "key": "tipo",
-                  "value": "TECNICO"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar usuarios por tipo e setor",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios?tipo=TECNICO&setorId=1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ],
-              "query": [
-                {
-                  "key": "tipo",
-                  "value": "TECNICO"
-                },
-                {
-                  "key": "setorId",
-                  "value": "1"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar usuarios com tipo invalido (400)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios?tipo=DIRETOR",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ],
-              "query": [
-                {
-                  "key": "tipo",
-                  "value": "DIRETOR"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Detalhar usuario",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Criar solicitante (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Paulo Ricardo Nunes\",\n  \"email\": \"paulo.nunes@ifrn.edu.br\",\n  \"matricula\": \"2026001234\",\n  \"tipo\": \"SOLICITANTE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idSolicitanteNovo', pm.response.json().id);",
-                  "console.log('idSolicitanteNovo = ' + pm.collectionVariables.get('idSolicitanteNovo));"
-                ]
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
               }
             }
           ]
         },
         {
-          "name": "Criar tecnico (201)",
+          "name": "Desativar TECNICO (ADMIN)",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Luana Barbosa\",\n  \"email\": \"luana.barbosa@ifrn.edu.br\",\n  \"matricula\": \"2019005678\",\n  \"tipo\": \"TECNICO\",\n  \"setorId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/usuarios/{{idTecnicoCriado}}/desativar",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
                 }
-              }
+              ]
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idTecnicoNovo', pm.response.json().id);",
-                  "console.log('idTecnicoNovo = ' + pm.collectionVariables.get('idTecnicoNovo));"
-                ]
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"ativo=false\", function () { pm.expect(pm.response.json().ativo).to.eql(false); });"
+                ],
+                "type": "text/javascript"
               }
             }
           ]
         },
         {
-          "name": "Criar usuario com e-mail duplicado (409)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Maria Clonada\",\n  \"email\": \"MARIA.SILVA@ifrn.edu.br\",\n  \"matricula\": \"2026009999\",\n  \"tipo\": \"SOLICITANTE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Criar usuario com e-mail invalido (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Email Invalido\",\n  \"email\": \"nao-eh-um-email\",\n  \"matricula\": \"2026008888\",\n  \"tipo\": \"SOLICITANTE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Criar tecnico sem setor (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Tecnico Sem Setor\",\n  \"email\": \"semsetor@ifrn.edu.br\",\n  \"matricula\": \"2026007777\",\n  \"tipo\": \"TECNICO\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Atualizar usuario (200)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios/{{idSolicitanteNovo}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios",
-                "{{idSolicitanteNovo}}"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nome\": \"Paulo Ricardo Nunes de Araújo\",\n  \"email\": \"paulo.araujo@ifrn.edu.br\",\n  \"matricula\": \"2026001234\",\n  \"tipo\": \"SOLICITANTE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Chamados de um usuario",
+          "name": "Token de técnico desativado",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios/1/chamados?page=0&size=10&sort=dataAbertura,desc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios",
-                "1",
-                "chamados"
-              ],
-              "query": [
+            "url": "{{baseUrl}}/chamados",
+            "description": "O filtro recarrega o usuário do banco: desativar invalida o token na hora.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "dataAbertura,desc"
-                }
-              ]
-            },
-            "description": "Chamados abertos pelo solicitante ou atribuidos ao tecnico."
-          },
-          "response": []
-        },
-        {
-          "name": "Chamados de um usuario por status",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios/1/chamados?status=RESOLVIDO",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios",
-                "1",
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "status",
-                  "value": "RESOLVIDO"
+                  "key": "token",
+                  "value": "{{tokenTecnicoCriado}}",
+                  "type": "string"
                 }
               ]
             }
           },
-          "response": []
-        },
-        {
-          "name": "Chamados atribuidos a um tecnico",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios/4/chamados?status=EM_ATENDIMENTO",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios",
-                "4",
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "status",
-                  "value": "EM_ATENDIMENTO"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Chamados de usuario inexistente (404)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/usuarios/999/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "usuarios",
-                "999",
-                "chamados"
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "4. Chamados - abertura e consulta",
-      "description": "Abertura e consultas. Os dois primeiros POST criam chamados novos e guardam os ids nas variaveis de colecao `idChamadoNovo` (categoria da MANUT) e `idChamadoAlta` (categoria da COTIC), usadas na pasta 5.",
-      "item": [
-        {
-          "name": "Abrir chamado (201)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ]
-            },
-            "description": "Regra 1: nasce ABERTO, com dataAbertura preenchida pelo sistema e prioridade MEDIA quando omitida.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Ar-condicionado da Sala 5 não gela\",\n  \"descricao\": \"O aparelho liga, mas só ventila. A turma da tarde está sendo transferida de sala.\",\n  \"local\": \"Sala de Aula 5 - Bloco A\",\n  \"categoriaId\": 5,\n  \"solicitanteId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idChamadoNovo', pm.response.json().id);",
-                  "console.log('idChamadoNovo = ' + pm.collectionVariables.get('idChamadoNovo));"
-                ]
+                  "pm.test(\"status 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
               }
             }
           ]
         },
         {
-          "name": "Abrir chamado com prioridade ALTA (201)",
+          "name": "Detalhar usuário (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/usuarios/{{idSolicitante}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"sem senha na resposta\", function () { pm.expect(pm.response.text()).to.not.include(\"senha\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Chamados (fluxo completo)",
+      "description": "Login → abrir chamado → técnico assume → interação → encerramento → consultas. Execute com os tokens obtidos no início.",
+      "item": [
+        {
+          "name": "Abrir chamado (SOLICITANTE)",
           "request": {
             "method": "POST",
             "header": [
@@ -1150,18 +997,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
+            "url": "{{baseUrl}}/chamados",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Laboratório 1 inteiro sem internet\",\n  \"descricao\": \"Nenhuma das 25 máquinas acessa a rede; a aula prática de redes está parada.\",\n  \"local\": \"Laboratório de Informática 1 - Bloco B\",\n  \"prioridade\": \"ALTA\",\n  \"categoriaId\": 1,\n  \"solicitanteId\": 3\n}",
+              "raw": "{\n  \"titulo\": \"Impressora do setor financeiro não imprime\",\n  \"descricao\": \"A fila de impressão trava e o equipamento fica com o led piscando.\",\n  \"local\": \"Setor Financeiro - Bloco Administrativo\",\n  \"categoriaId\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1169,22 +1019,121 @@
               }
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idChamadoAlta', pm.response.json().id);",
-                  "console.log('idChamadoAlta = ' + pm.collectionVariables.get('idChamadoAlta));"
-                ]
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"chamadoId\", pm.response.json().id);",
+                  "pm.test(\"nasce ABERTO\", function () { pm.expect(pm.response.json().status).to.eql(\"ABERTO\"); });",
+                  "pm.test(\"prioridade padrão MEDIA\", function () { pm.expect(pm.response.json().prioridade).to.eql(\"MEDIA\"); });",
+                  "pm.test(\"interações vazias\", function () { pm.expect(pm.response.json().interacoes).to.eql([]); });"
+                ],
+                "type": "text/javascript"
               }
             }
           ]
         },
         {
-          "name": "Abrir chamado sendo tecnico (409 - regra 2)",
+          "name": "Listar chamados (SOLICITANTE vê os próprios)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chamados?page=0&size=10&sort=dataAbertura,desc",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"todos são do solicitante autenticado\", function () { const id = pm.collectionVariables.get(\"idSolicitante\"); pm.response.json().content.forEach(c => pm.expect(String(c.solicitanteId)).to.eql(String(id))); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalhar chamado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chamados/{{chamadoId}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Técnico assume o chamado",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/chamados/{{chamadoId}}/assumir",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTecnico}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"EM_ATENDIMENTO\", function () { pm.expect(pm.response.json().status).to.eql(\"EM_ATENDIMENTO\"); });",
+                  "pm.test(\"técnico atribuído\", function () { pm.expect(pm.response.json().tecnicoId).to.not.eql(null); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Técnico registra interação",
           "request": {
             "method": "POST",
             "header": [
@@ -1193,18 +1142,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
+            "url": "{{baseUrl}}/chamados/{{chamadoId}}/interacoes",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTecnico}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Chamado aberto por tecnico\",\n  \"descricao\": \"Deve ser recusado.\",\n  \"local\": \"COTIC\",\n  \"categoriaId\": 1,\n  \"solicitanteId\": 4\n}",
+              "raw": "{\n  \"texto\": \"Verifiquei a fila no servidor; vou reiniciar o spooler.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1212,30 +1164,45 @@
               }
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"autor é o técnico\", function () { pm.expect(pm.response.json().autorTipo).to.eql(\"TECNICO\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
-          "name": "Abrir chamado com campos vazios (400)",
+          "name": "Técnico resolve o chamado",
           "request": {
-            "method": "POST",
+            "method": "PATCH",
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
+            "url": "{{baseUrl}}/chamados/{{chamadoId}}/resolver",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTecnico}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titulo\": \"\",\n  \"descricao\": \"\",\n  \"local\": \"\",\n  \"categoriaId\": 1,\n  \"solicitanteId\": 1\n}",
+              "raw": "{\n  \"solucao\": \"Spooler reiniciado e driver atualizado. Impressão de teste validada com o setor.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1243,1131 +1210,241 @@
               }
             }
           },
-          "response": []
-        },
-        {
-          "name": "Abrir chamado com prioridade invalida (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Prioridade invalida\",\n  \"descricao\": \"Valor fora do dominio.\",\n  \"local\": \"Sala 1\",\n  \"prioridade\": \"URGENTE\",\n  \"categoriaId\": 1,\n  \"solicitanteId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"RESOLVIDO\", function () { pm.expect(pm.response.json().status).to.eql(\"RESOLVIDO\"); });",
+                  "pm.test(\"dataFechamento preenchida\", function () { pm.expect(pm.response.json().dataFechamento).to.not.eql(null); });"
+                ],
+                "type": "text/javascript"
               }
             }
-          },
-          "response": []
+          ]
         },
         {
-          "name": "Abrir chamado com categoria inexistente (404)",
+          "name": "Chamados do usuário (próprio)",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/usuarios/{{idSolicitante}}/chamados?status=RESOLVIDO&page=0&size=10",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
               }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Categoria inexistente\",\n  \"descricao\": \"Deve retornar 404.\",\n  \"local\": \"Sala 1\",\n  \"categoriaId\": 999,\n  \"solicitanteId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            }
+          ]
+        },
+        {
+          "name": "ADMIN lista todos os chamados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chamados?page=0&size=50&sort=dataAbertura,desc",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
                 }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
               }
             }
-          },
-          "response": []
+          ]
         },
         {
-          "name": "Listar chamados (paginado)",
+          "name": "ADMIN detalha o chamado",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?page=0&size=10&sort=dataAbertura,desc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
+            "url": "{{baseUrl}}/chamados/{{chamadoId}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "dataAbertura,desc"
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
                 }
               ]
             }
           },
-          "response": []
-        },
-        {
-          "name": "Listar chamados - exemplo do enunciado",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?status=ABERTO&setorId=1&prioridade=ALTA&page=0&size=10&sort=dataAbertura,desc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "status",
-                  "value": "ABERTO"
-                },
-                {
-                  "key": "setorId",
-                  "value": "1"
-                },
-                {
-                  "key": "prioridade",
-                  "value": "ALTA"
-                },
-                {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                },
-                {
-                  "key": "sort",
-                  "value": "dataAbertura,desc"
-                }
-              ]
-            },
-            "description": "Filtros combinaveis entre si; filtro nao informado e ignorado."
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados por categoria",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?categoriaId=5",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "categoriaId",
-                  "value": "5"
-                }
-              ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"histórico presente\", function () { pm.expect(pm.response.json().interacoes.length).to.be.greaterThan(0); });"
+                ],
+                "type": "text/javascript"
+              }
             }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados por solicitante",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?solicitanteId=1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "solicitanteId",
-                  "value": "1"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados por tecnico",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?tecnicoId=4",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "tecnicoId",
-                  "value": "4"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados por setor responsavel",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?setorId=2",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "setorId",
-                  "value": "2"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados por periodo de abertura",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?dataInicio=2026-01-01&dataFim=2030-12-31",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "dataInicio",
-                  "value": "2026-01-01"
-                },
-                {
-                  "key": "dataFim",
-                  "value": "2030-12-31"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados com status invalido (400)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?status=FECHADO",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "status",
-                  "value": "FECHADO"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Listar chamados com size acima do maximo (limita a 50)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados?size=500",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
-              ],
-              "query": [
-                {
-                  "key": "size",
-                  "value": "500"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Detalhar chamado com interacoes",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/3",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "3"
-              ]
-            },
-            "description": "Chamado RESOLVIDO dos dados iniciais, com historico completo."
-          },
-          "response": []
-        },
-        {
-          "name": "Detalhar o chamado criado",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Detalhar chamado inexistente (404)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "999"
-              ]
-            }
-          },
-          "response": []
+          ]
         }
       ]
     },
     {
-      "name": "5. Chamados - ciclo de vida",
-      "description": "Execute de cima para baixo: os primeiros pedidos provocam os 409 esperados e os ultimos percorrem o caminho feliz ABERTO -> EM_ATENDIMENTO -> RESOLVIDO, alem do cancelamento.\n\nUsa `{{idChamadoAlta}}` (categoria da COTIC, tecnico 4 da COTIC) e `{{idChamadoNovo}}` (categoria da MANUT) criados na pasta 4, mais os chamados dos dados iniciais (3 = RESOLVIDO e 4 = CANCELADO) para as violacoes da regra 6.",
+      "name": "04 - Acessos negados e erros",
+      "description": "Casos obrigatórios de 401, 403, 409 e 400 com corpo JSON padronizado.",
       "item": [
         {
-          "name": "Solicitante tenta assumir (409 - regra 3)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/assumir",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "assumir"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Tecnico de outro setor tenta assumir (409 - regra 3)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/assumir",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "assumir"
-              ]
-            },
-            "description": "O chamado e de uma categoria da COTIC; o tecnico 6 e lotado na MANUT.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 6\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Resolver chamado ainda ABERTO (409 - transicao invalida)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/resolver",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "resolver"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4,\n  \"solucao\": \"Tentativa de pular a etapa de atendimento.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Interacao do solicitante (201 - regra 7)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/interacoes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "interacoes"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"texto\": \"O switch do laboratório foi reiniciado pela manhã, sem efeito.\",\n  \"autorId\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Interacao de quem nao participa do chamado (409 - regra 7)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/interacoes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "interacoes"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"texto\": \"Palpite de quem não participa do chamado.\",\n  \"autorId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Interacao sem texto (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/interacoes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "interacoes"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"texto\": \"   \",\n  \"autorId\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Tecnico do setor assume (200 - regra 3)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/assumir",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "assumir"
-              ]
-            },
-            "description": "ABERTO -> EM_ATENDIMENTO.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Assumir de novo (409)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/assumir",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "assumir"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Interacao do tecnico atribuido (201 - regra 7)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/interacoes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "interacoes"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"texto\": \"Identifiquei falha no uplink do rack B. Vou substituir o cabo.\",\n  \"autorId\": 4\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Resolver sem solucao (400 - regra 4)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/resolver",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "resolver"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4,\n  \"solucao\": \"   \"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Resolver por tecnico nao atribuido (409 - regra 4)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/resolver",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "resolver"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 5,\n  \"solucao\": \"Tentativa de outro tecnico da COTIC.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Interacao em chamado RESOLVIDO (409 - regra 6)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/3/interacoes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "3",
-                "interacoes"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"texto\": \"Tentativa de interagir em chamado encerrado.\",\n  \"autorId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Alterar chamado RESOLVIDO (409 - regra 6)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/3/resolver",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "3",
-                "resolver"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4,\n  \"solucao\": \"Tentativa de resolver de novo.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Tecnico atribuido resolve (200 - regra 4)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/resolver",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "resolver"
-              ]
-            },
-            "description": "EM_ATENDIMENTO -> RESOLVIDO, com solucao e dataFechamento preenchidas.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4,\n  \"solucao\": \"Cabo de uplink do rack B rompido. Substituido o cabo e refeita a rotulacao; as 25 maquinas voltaram a acessar a rede.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Resolver de novo (409 - regra 6)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoAlta}}/resolver",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoAlta}}",
-                "resolver"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4,\n  \"solucao\": \"Nao deve funcionar.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Outro usuario tenta cancelar (409 - regra 5)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoNovo}}/cancelar",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoNovo}}",
-                "cancelar"
-              ]
-            },
-            "description": "O chamado foi aberto pelo usuario 1.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"solicitanteId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Cancelar chamado em atendimento (409 - regra 5)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/2/cancelar",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "2",
-                "cancelar"
-              ]
-            },
-            "description": "So e possivel cancelar enquanto o chamado estiver ABERTO.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"solicitanteId\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Cancelar chamado ja CANCELADO (409 - regra 6)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/4/cancelar",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "4",
-                "cancelar"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"solicitanteId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Solicitante cancela o proprio chamado ABERTO (200 - regra 5)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoNovo}}/cancelar",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoNovo}}",
-                "cancelar"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"solicitanteId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Cancelar de novo (409 - regra 6)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/{{idChamadoNovo}}/cancelar",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "{{idChamadoNovo}}",
-                "cancelar"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"solicitanteId\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Assumir chamado inexistente (404)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/999/assumir",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "999",
-                "assumir"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tecnicoId\": 4\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "6. Erros e rotas invalidas",
-      "description": "Todo erro devolve o mesmo JSON: timestamp, status, mensagem e caminho.",
-      "item": [
-        {
-          "name": "Rota inexistente (404)",
+          "name": "Sem token → 401",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamado/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamado",
-                "1"
-              ]
+            "url": "{{baseUrl}}/chamados",
+            "description": "",
+            "auth": {
+              "type": "noauth"
             }
           },
-          "response": []
-        },
-        {
-          "name": "Metodo nao suportado (405)",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/setores/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "setores",
-                "1"
-              ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"JSON padronizado\", function () { pm.expect(pm.response.json().caminho).to.eql(\"/chamados\"); });"
+                ],
+                "type": "text/javascript"
+              }
             }
-          },
-          "response": []
+          ]
         },
         {
-          "name": "Id nao numerico (400)",
+          "name": "Token inválido → 401",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/chamados/abc",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados",
-                "abc"
+            "url": "{{baseUrl}}/chamados",
+            "description": "Substitua o auth para Bearer token.invalido no Postman.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token.invalido",
+                  "type": "string"
+                }
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
-          "name": "JSON malformado (400)",
+          "name": "Solicitante vê chamado de outro → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/chamados/2",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Técnico de outro setor assume → 409",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/chamados/1/assumir",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTecnicoOutro}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitante tenta criar setor → 403",
           "request": {
             "method": "POST",
             "header": [
@@ -2376,18 +1453,21 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/chamados",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "chamados"
+            "url": "{{baseUrl}}/setores",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{ \"titulo\": \"faltou fechar",
+              "raw": "{\n  \"nome\": \"Proibido\",\n  \"sigla\": \"NAO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2395,46 +1475,142 @@
               }
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitante tenta listar usuários → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/usuarios",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolver com solução vazia → 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chamados/1/resolver",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTecnico}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"solucao\": \"  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"campo solucao\", function () { pm.expect(pm.response.json().erros[0].campo).to.eql(\"solucao\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Técnico tenta resolver chamado não atribuído → 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chamados/2/resolver",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTecnico}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"solucao\": \"Tentativa indevida\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         }
       ]
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080",
-      "type": "string"
-    },
-    {
-      "key": "idSetorNovo",
-      "value": "4",
-      "type": "string"
-    },
-    {
-      "key": "idCategoriaNova",
-      "value": "7",
-      "type": "string"
-    },
-    {
-      "key": "idSolicitanteNovo",
-      "value": "8",
-      "type": "string"
-    },
-    {
-      "key": "idTecnicoNovo",
-      "value": "9",
-      "type": "string"
-    },
-    {
-      "key": "idChamadoNovo",
-      "value": "5",
-      "type": "string"
-    },
-    {
-      "key": "idChamadoAlta",
-      "value": "6",
-      "type": "string"
     }
   ]
 }

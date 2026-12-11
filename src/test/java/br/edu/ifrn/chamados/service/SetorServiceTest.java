@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.SetorRequest;
 import br.edu.ifrn.chamados.dto.SetorResponse;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.SetorMapper;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
 import br.edu.ifrn.chamados.repository.ChamadoRepository;
@@ -13,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,7 +42,8 @@ class SetorServiceTest {
     @Mock
     private ChamadoRepository chamadoRepository;
 
-    @InjectMocks
+    private final SetorMapper setorMapper = Mappers.getMapper(SetorMapper.class);
+
     private SetorService service;
 
     private Setor cotic;
@@ -50,6 +52,8 @@ class SetorServiceTest {
     void preparar() {
         cotic = new Setor("Coordenação de Tecnologia da Informação e Comunicação", "COTIC");
         cotic.setId(1L);
+        service = new SetorService(setorRepository, categoriaRepository, usuarioRepository,
+                chamadoRepository, setorMapper);
     }
 
     @Test

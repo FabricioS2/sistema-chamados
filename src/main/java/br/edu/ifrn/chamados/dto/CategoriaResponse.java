@@ -1,20 +1,17 @@
 package br.edu.ifrn.chamados.dto;
 
-import br.edu.ifrn.chamados.model.Categoria;
-
 /**
- * Representacao de uma categoria na resposta da API, ja com o setor responsavel.
+ * Representacao de uma categoria na resposta da API.
+ *
+ * <p>O setor e "achatado" em campos simples ({@code setorId}, {@code setorNome},
+ * {@code setorSigla}) pelo MapStruct, evitando aninhamento desnecessario no JSON.</p>
  */
-public record CategoriaResponse(Long id, String nome, String descricao, SetorResponse setor) {
-
-    public static CategoriaResponse de(Categoria categoria) {
-        if (categoria == null) {
-            return null;
-        }
-        return new CategoriaResponse(
-                categoria.getId(),
-                categoria.getNome(),
-                categoria.getDescricao(),
-                SetorResponse.de(categoria.getSetor()));
-    }
+public record CategoriaResponse(
+        Long id,
+        String nome,
+        String descricao,
+        Long setorId,
+        String setorNome,
+        String setorSigla
+) {
 }

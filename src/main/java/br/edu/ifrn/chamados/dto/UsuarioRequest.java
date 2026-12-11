@@ -7,7 +7,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Corpo das requisicoes de criacao (POST) e atualizacao (PUT) de usuario.
+ * Corpo das requisicoes administrativas de criacao (POST) e atualizacao (PUT) de usuario.
+ *
+ * <p>Na criacao a senha e obrigatoria; na atualizacao, se vier nula, a senha atual e
+ * preservada. A senha e gravada com BCrypt e nunca retorna nas respostas.</p>
  *
  * <p>{@code setorId} e obrigatorio quando {@code tipo} for {@code TECNICO}
  * (regra validada na camada de service, pois depende de outro campo).</p>
@@ -27,7 +30,10 @@ public record UsuarioRequest(
         @Size(max = 30, message = "A matrícula deve ter no máximo 30 caracteres.")
         String matricula,
 
-        @NotNull(message = "O tipo do usuário é obrigatório (SOLICITANTE ou TECNICO).")
+        @Size(min = 6, max = 72, message = "A senha deve ter entre 6 e 72 caracteres.")
+        String senha,
+
+        @NotNull(message = "O tipo do usuário é obrigatório (ADMIN, SOLICITANTE ou TECNICO).")
         TipoUsuario tipo,
 
         Long setorId

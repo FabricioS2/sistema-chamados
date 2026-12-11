@@ -7,6 +7,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -46,6 +50,43 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErroResponse> tratarRegraNegocio(RegraNegocioException ex, HttpServletRequest request) {
         log.debug("Regra de negocio violada em {}: {}", request.getRequestURI(), ex.getMessage());
         return responder(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    /** Credenciais invalidas no login. */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ErroResponse> tratarCredenciaisInvalidas(BadCredentialsException ex,
+                                                                   HttpServletRequest request) {
+        return responder(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.", request);
+    }
+
+    /** Conta desativada pelo ADMIN. */
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ErroResponse> tratarUsuarioDesativado(DisabledException ex,
+                                                                HttpServletRequest request) {
+        return responder(HttpStatus.UNAUTHORIZED,
+                "Este usuário está desativado e não pode autenticar.", request);
+    }
+
+    /** Falha de autenticacao nao classificada (token/credenciais). */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErroResponse> tratarAutenticacao(AuthenticationException ex,
+                                                           HttpServletRequest request) {
+        return responder(HttpStatus.UNAUTHORIZED, "Falha de autenticação: " + ex.getMessage(), request);
+    }
+
+    /** Usuario autenticado, mas sem permissao ou sem vinculo com o recurso. */
+    @ExceptionHandler(AcessoNegadoException.class)
+    public ResponseEntity<ErroResponse> tratarAcessoNegado(AcessoNegadoException ex,
+                                                           HttpServletRequest request) {
+        return responder(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    /** Negacao vinda do @PreAuthorize (seguranca em nivel de metodo). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErroResponse> tratarAccessDenied(AccessDeniedException ex,
+                                                           HttpServletRequest request) {
+        return responder(HttpStatus.FORBIDDEN,
+                "Acesso negado: o seu perfil não permite esta operação.", request);
     }
 
     /** Recurso inexistente. */

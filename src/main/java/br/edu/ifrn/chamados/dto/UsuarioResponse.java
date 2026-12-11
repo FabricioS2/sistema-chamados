@@ -1,10 +1,12 @@
 package br.edu.ifrn.chamados.dto;
 
 import br.edu.ifrn.chamados.model.TipoUsuario;
-import br.edu.ifrn.chamados.model.Usuario;
 
 /**
- * Representacao de um usuario na resposta da API. O setor vem {@code null} para solicitantes.
+ * Representacao de um usuario na resposta da API.
+ *
+ * <p>A senha nunca aparece: o {@code UsuarioMapper} simplesmente nao mapeia esse campo
+ * para o DTO. O setor vem nulo para solicitantes e administradores.</p>
  */
 public record UsuarioResponse(
         Long id,
@@ -12,19 +14,9 @@ public record UsuarioResponse(
         String email,
         String matricula,
         TipoUsuario tipo,
-        SetorResponse setor
+        boolean ativo,
+        Long setorId,
+        String setorNome,
+        String setorSigla
 ) {
-
-    public static UsuarioResponse de(Usuario usuario) {
-        if (usuario == null) {
-            return null;
-        }
-        return new UsuarioResponse(
-                usuario.getId(),
-                usuario.getNome(),
-                usuario.getEmail(),
-                usuario.getMatricula(),
-                usuario.getTipo(),
-                SetorResponse.de(usuario.getSetor()));
-    }
 }

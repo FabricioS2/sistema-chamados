@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.CategoriaRequest;
 import br.edu.ifrn.chamados.dto.CategoriaResponse;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.CategoriaMapper;
 import br.edu.ifrn.chamados.model.Categoria;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
@@ -24,21 +25,25 @@ public class CategoriaService {
     private final CategoriaRepository categoriaRepository;
     private final SetorRepository setorRepository;
     private final ChamadoRepository chamadoRepository;
+    private final CategoriaMapper categoriaMapper;
 
     public CategoriaService(CategoriaRepository categoriaRepository,
                             SetorRepository setorRepository,
-                            ChamadoRepository chamadoRepository) {
+                            ChamadoRepository chamadoRepository,
+                            CategoriaMapper categoriaMapper) {
         this.categoriaRepository = categoriaRepository;
         this.setorRepository = setorRepository;
         this.chamadoRepository = chamadoRepository;
+        this.categoriaMapper = categoriaMapper;
     }
 
     @Transactional
     public CategoriaResponse criar(CategoriaRequest request) {
-        Setor setor = carregarSetor(request.setorId());
-        Categoria categoria = categoriaRepository.save(
-                new Categoria(normalizar(request.nome()), normalizar(request.descricao()), setor));
-        return CategoriaResponse.de(categoria);
+        CategoriaRequest normalizado = normalizar(request);
+        Setor setor = carregarSetor(normalizado.setorId());
+        Categoria categoria = categoriaMapper.toEntity(normalizado);
+        categoria.setSetor(setor);
+        return categoriaMapper.toResponse(categoriaRepository.save(categoria));
     }
 
     @Transactional(readOnly = true)
@@ -48,29 +53,30 @@ public class CategoriaService {
         }
         return categoriaRepository
                 .buscarPorFiltro(filtroOpcional(nome), setorId, pageable)
-                .map(CategoriaResponse::de);
+                .map(categoriaMapper::toResponse);
     }
 
     /** GET /setores/{id}/categorias: categorias de um setor. */
     @Transactional(readOnly = true)
     public Page<CategoriaResponse> listarPorSetor(Long setorId, Pageable pageable) {
         carregarSetor(setorId);
-        return categoriaRepository.findBySetorId(setorId, pageable).map(CategoriaResponse::de);
+        return categoriaRepository.findBySetorId(setorId, pageable)
+                .map(categoriaMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public CategoriaResponse buscarPorId(Long id) {
-        return CategoriaResponse.de(carregar(id));
+        return categoriaMapper.toResponse(carregar(id));
     }
 
     @Transactional
     public CategoriaResponse atualizar(Long id, CategoriaRequest request) {
         Categoria categoria = carregar(id);
-        Setor setor = carregarSetor(request.setorId());
-        categoria.setNome(normalizar(request.nome()));
-        categoria.setDescricao(normalizar(request.descricao()));
+        CategoriaRequest normalizado = normalizar(request);
+        Setor setor = carregarSetor(normalizado.setorId());
+        categoriaMapper.updateEntity(normalizado, categoria);
         categoria.setSetor(setor);
-        return CategoriaResponse.de(categoriaRepository.save(categoria));
+        return categoriaMapper.toResponse(categoriaRepository.save(categoria));
     }
 
     /** Regra 8: nao e permitido excluir categoria que tenha chamados vinculados. */
@@ -92,6 +98,13 @@ public class CategoriaService {
     private Setor carregarSetor(Long id) {
         return setorRepository.findById(id)
                 .orElseThrow(() -> RecursoNaoEncontradoException.de("Setor", id));
+    }
+
+    private CategoriaRequest normalizar(CategoriaRequest request) {
+        return new CategoriaRequest(
+                normalizar(request.nome()),
+                normalizar(request.descricao()),
+                request.setorId());
     }
 
     private String normalizar(String valor) {

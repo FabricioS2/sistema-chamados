@@ -8,8 +8,8 @@ import jakarta.validation.constraints.Size;
 /**
  * Corpo da requisicao de abertura de chamado (POST /chamados).
  *
- * <p>Sem autenticacao, o autor da acao vai no corpo: {@code solicitanteId}.
- * Se {@code prioridade} nao for informada, o sistema aplica {@code MEDIA} (regra 1).</p>
+ * <p>O solicitante vem do token JWT, nunca do corpo. Se {@code prioridade} nao for
+ * informada, o sistema aplica {@code MEDIA} (regra 1).</p>
  */
 public record ChamadoRequest(
 
@@ -28,9 +28,6 @@ public record ChamadoRequest(
         Prioridade prioridade,
 
         @NotNull(message = "O categoriaId é obrigatório.")
-        Long categoriaId,
-
-        @NotNull(message = "O solicitanteId é obrigatório.")
-        Long solicitanteId
+        Long categoriaId
 ) {
 }
