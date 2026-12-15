@@ -30,3 +30,9 @@ logs/
 
 # Relatório HTML gerado pelo script de demonstração
 demo_caminho_feliz.html
+
+# Documentação e mapas locais de estudo (não versionar)
+ARCHITECTURE.md
+GUIA_DE_ESTUDO.txt
+GUIA_DE_ESTUDO.html
+code-map.html
