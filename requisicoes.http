@@ -328,6 +328,25 @@ GET {{host}}/usuarios/1/chamados?page=0&size=10
 Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
 
+### 5.11 Abre chamado para demonstrar cancelamento (SOLICITANTE) -> 201
+# @name abrirChamadoParaCancelar
+POST {{host}}/chamados
+Authorization: Bearer {{loginSolicitante.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Projetor sem imagem - cancelamento",
+  "descricao": "Chamado criado para demonstrar o cancelamento pelo próprio solicitante.",
+  "local": "Sala de Aula 10 - Bloco A",
+  "prioridade": "ALTA",
+  "categoriaId": 2
+}
+
+### 5.12 Próprio solicitante cancela o chamado ABERTO -> 200 (status CANCELADO)
+PATCH {{host}}/chamados/{{abrirChamadoParaCancelar.response.body.$.id}}/cancelar
+Authorization: Bearer {{loginSolicitante.response.body.$.token}}
+
+
 ### =====================================================================================
 ### 6. ACESSOS NEGADOS E ERROS PADRONIZADOS
 ### =====================================================================================

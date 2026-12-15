@@ -7,6 +7,7 @@ import br.edu.ifrn.chamados.dto.ChamadoResponse;
 import br.edu.ifrn.chamados.dto.InteracaoRequest;
 import br.edu.ifrn.chamados.dto.InteracaoResponse;
 import br.edu.ifrn.chamados.exception.AcessoNegadoException;
+import br.edu.ifrn.chamados.exception.DadosInvalidosException;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
 import br.edu.ifrn.chamados.mapper.ChamadoMapper;
@@ -215,8 +216,14 @@ public class ChamadoService {
                             .formatted(tecnico.getNome()));
         }
 
+        String solucao = request == null ? null : normalizar(request.solucao());
+        if (solucao == null || solucao.isBlank()) {
+            throw new DadosInvalidosException(
+                    "solucao", "A solução é obrigatória ao resolver o chamado.");
+        }
+
         chamado.setStatus(StatusChamado.RESOLVIDO);
-        chamado.setSolucao(normalizar(request.solucao()));
+        chamado.setSolucao(solucao);
         chamado.setDataFechamento(LocalDateTime.now());
         return chamadoMapper.toResponse(chamadoRepository.save(chamado));
     }

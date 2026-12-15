@@ -7,6 +7,7 @@ import br.edu.ifrn.chamados.dto.ChamadoResponse;
 import br.edu.ifrn.chamados.dto.InteracaoRequest;
 import br.edu.ifrn.chamados.dto.InteracaoResponse;
 import br.edu.ifrn.chamados.exception.AcessoNegadoException;
+import br.edu.ifrn.chamados.exception.DadosInvalidosException;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
 import br.edu.ifrn.chamados.mapper.ChamadoMapper;
@@ -307,6 +308,21 @@ class ChamadoServiceTest {
                     .hasMessageContaining("técnico atribuído");
 
             assertThat(chamado.getStatus()).isEqualTo(StatusChamado.EM_ATENDIMENTO);
+        }
+
+        @Test
+        @DisplayName("solucao em branco e rejeitada pelo proprio service (regra 4)")
+        void solucaoObrigatoriaNoService() {
+            assumirAntes();
+            stubChamado();
+            when(usuarioAutenticadoService.atual()).thenReturn(carlos);
+
+            assertThatThrownBy(() -> service.resolver(10L, new ChamadoResolverRequest("   ")))
+                    .isInstanceOf(DadosInvalidosException.class)
+                    .hasMessageContaining("solução é obrigatória");
+
+            assertThat(chamado.getStatus()).isEqualTo(StatusChamado.EM_ATENDIMENTO);
+            verify(chamadoRepository, never()).save(any());
         }
 
         @Test

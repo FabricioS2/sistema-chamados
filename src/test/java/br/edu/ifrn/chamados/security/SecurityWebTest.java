@@ -1,15 +1,18 @@
 package br.edu.ifrn.chamados.security;
 
+import br.edu.ifrn.chamados.controller.AuthController;
 import br.edu.ifrn.chamados.controller.ChamadoController;
 import br.edu.ifrn.chamados.controller.SetorController;
 import br.edu.ifrn.chamados.controller.UsuarioController;
 import br.edu.ifrn.chamados.dto.ChamadoResponse;
+import br.edu.ifrn.chamados.dto.LoginResponse;
 import br.edu.ifrn.chamados.dto.SetorResponse;
 import br.edu.ifrn.chamados.model.Prioridade;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.model.StatusChamado;
 import br.edu.ifrn.chamados.model.TipoUsuario;
 import br.edu.ifrn.chamados.model.Usuario;
+import br.edu.ifrn.chamados.service.AuthService;
 import br.edu.ifrn.chamados.service.CategoriaService;
 import br.edu.ifrn.chamados.service.ChamadoService;
 import br.edu.ifrn.chamados.service.SetorService;
@@ -49,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 401 sem token/inválido, 403 por URL/@PreAuthorize, e acesso permitido por perfil.
  */
 @WebMvcTest(
-        controllers = {ChamadoController.class, SetorController.class, UsuarioController.class},
+        controllers = {AuthController.class, ChamadoController.class, SetorController.class, UsuarioController.class},
         excludeFilters = @ComponentScan.Filter(
                 type = FilterType.ASSIGNABLE_TYPE, classes = JwtAuthenticationFilter.class))
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class,
@@ -63,6 +66,8 @@ class SecurityWebTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean
+    private AuthService authService;
     @MockitoBean
     private ChamadoService chamadoService;
     @MockitoBean
@@ -128,6 +133,29 @@ class SecurityWebTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.mensagem").exists());
+    }
+
+    @Test
+    @DisplayName("POST /auth/login é público -> 200 sem token")
+    void loginPublico() throws Exception {
+        when(authService.login(any())).thenReturn(new LoginResponse(
+                "jwt-token", "Bearer", 3600L, 8L, "Administrador",
+                "admin@ifrn.edu.br", TipoUsuario.ADMIN));
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@ifrn.edu.br\",\"senha\":\"Admin@2026\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("jwt-token"))
+                .andExpect(jsonPath("$.perfil").value("ADMIN"));
+    }
+
+    @Test
+    @DisplayName("GET /auth/login não é público -> 401 (apenas POST de login/registro é liberado)")
+    void getAuthLoginNaoEPublico() throws Exception {
+        mockMvc.perform(get("/auth/login"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test

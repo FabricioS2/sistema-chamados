@@ -64,6 +64,10 @@
     {
       "key": "chamadoId",
       "value": ""
+    },
+    {
+      "key": "chamadoCancelarId",
+      "value": ""
     }
   ],
   "item": [
@@ -535,6 +539,38 @@
                 "exec": [
                   "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar categorias (filtros nome e setorId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/categorias?nome=rede&setorId=1&page=0&size=10&sort=nome,asc",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"envelope paginado\", function () { const p = pm.response.json(); pm.expect(p).to.have.property(\"content\"); pm.expect(p).to.have.property(\"totalElements\"); pm.expect(p).to.have.property(\"totalPages\"); });"
                 ],
                 "type": "text/javascript"
               }
@@ -1250,6 +1286,87 @@
                 "exec": [
                   "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir chamado para cancelamento (SOLICITANTE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chamados",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Projetor sem imagem - cancelamento\",\n  \"descricao\": \"Chamado criado para demonstrar o cancelamento pelo próprio solicitante.\",\n  \"local\": \"Sala de Aula 10 - Bloco A\",\n  \"prioridade\": \"ALTA\",\n  \"categoriaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.collectionVariables.set(\"chamadoCancelarId\", pm.response.json().id);",
+                  "pm.test(\"nasce ABERTO\", function () { pm.expect(pm.response.json().status).to.eql(\"ABERTO\"); });",
+                  "pm.test(\"prioridade ALTA\", function () { pm.expect(pm.response.json().prioridade).to.eql(\"ALTA\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar chamado (SOLICITANTE)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/chamados/{{chamadoCancelarId}}/cancelar",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSolicitante}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"corpo JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"); });",
+                  "pm.test(\"status CANCELADO\", function () { pm.expect(pm.response.json().status).to.eql(\"CANCELADO\"); });",
+                  "pm.test(\"dataFechamento preenchida\", function () { pm.expect(pm.response.json().dataFechamento).to.not.eql(null); });"
                 ],
                 "type": "text/javascript"
               }

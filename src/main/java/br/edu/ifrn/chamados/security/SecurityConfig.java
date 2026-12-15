@@ -69,8 +69,9 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
-                        // Publicos: cadastro e login. O /error precisa ser liberado para o dispatch de erros.
-                        .requestMatchers("/auth/**", "/error").permitAll()
+                        // Publicos: somente cadastro e login (POST). O /error precisa ser liberado para o dispatch de erros.
+                        .requestMatchers(HttpMethod.POST, "/auth/registrar", "/auth/login").permitAll()
+                        .requestMatchers("/error").permitAll()
 
                         // Cadastros basicos: escrita somente ADMIN; leitura para qualquer usuario autenticado.
                         .requestMatchers(HttpMethod.POST, "/setores/**", "/categorias/**").hasRole("ADMIN")

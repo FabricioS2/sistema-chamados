@@ -284,7 +284,7 @@ As implementações são geradas em `target/generated-sources/annotations/.../ma
 
 ### Autorização
 
-- Regras por URL no `SecurityFilterChain` (`/auth/**` público; escrita de setores/categorias e área de usuários só `ADMIN`; chamados autenticados).
+- Regras por URL no `SecurityFilterChain` (apenas `POST /auth/registrar` e `POST /auth/login` são públicos; escrita de setores/categorias e área de usuários só `ADMIN`; chamados autenticados).
 - Segurança em nível de método com `@PreAuthorize` nos controllers de chamados e de usuários.
 - **Dono do recurso** verificado no service com o usuário do `SecurityContext`, nunca com um id enviado pelo cliente:
   - `GET /chamados/{id}`: ADMIN vê tudo; SOLICITANTE só os próprios; TECNICO só os do seu setor;
@@ -344,7 +344,7 @@ A máquina de estados fica em `StatusChamado.permiteTransicaoPara(...)` e é apl
 | 1 | Chamado nasce `ABERTO`, `dataAbertura` do sistema e prioridade `MEDIA` quando omitida | `ChamadoService.abrir` | — |
 | 2 | Apenas `SOLICITANTE` abre chamado | `ChamadoService.abrir` + `@PreAuthorize` | 403/409 |
 | 3 | Técnico só assume chamado `ABERTO` de categoria do seu setor; vira `EM_ATENDIMENTO` | `ChamadoService.assumir` | 409 |
-| 4 | Só o técnico atribuído resolve, com solução obrigatória; preenche `dataFechamento` | `ChamadoService.resolver` + `@NotBlank` | 409/400 |
+| 4 | Só o técnico atribuído resolve, com solução obrigatória; preenche `dataFechamento` | `ChamadoService.resolver` (valida solução no service) + `@NotBlank` no DTO | 409/400 |
 | 5 | Só o próprio solicitante cancela, enquanto `ABERTO` | `ChamadoService.cancelar` | 409 |
 | 6 | `RESOLVIDO`/`CANCELADO` não aceitam alterações nem interações | `StatusChamado.isEncerrado` | 409 |
 | 7 | Só solicitante e técnico atribuído registram interações | `ChamadoService.registrarInteracao` | 409 |
