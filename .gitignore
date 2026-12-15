@@ -24,3 +24,9 @@ target/
 Thumbs.db
 *.log
 logs/
+
+# Skills locais deste ambiente (não versionar)
+.opencode/
+
+# Relatório HTML gerado pelo script de demonstração
+demo_caminho_feliz.html
